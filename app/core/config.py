@@ -1,10 +1,3 @@
-"""
-Application configuration.
-
-Settings are loaded from environment variables (and a local .env file in
-development) via pydantic-settings. Nothing in this module should contain
-secrets by default -- see .env.example for the variables that must be set.
-"""
 from functools import lru_cache
 from typing import List
 
@@ -27,20 +20,35 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
 
     # --- Database ---
-    DATABASE_URL: str = "postgresql+asyncpg://todo_user:todo_password@db:5432/todo_db"
-    DATABASE_URL_SYNC: str = "postgresql+asyncpg://todo_user:todo_password@localhost:5432/todo_db"
+    DATABASE_URL: str = "sqlite+aiosqlite:///./todo.db"
+    DATABASE_URL_SYNC: str = "sqlite:///./todo.db"
 
-    # --- Security / JWT ---
-    SECRET_KEY: str = "insecure-dev-secret-key-change-me"
+    # --- JWT ---
+    SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    RATE_LIMIT_PER_MINUTE: int = 60
+
     # --- CORS ---
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 
-    # --- Rate limiting ---
-    RATE_LIMIT_PER_MINUTE: int = 60
+    # --- Sharing ---
+    # Base URL of the deployed frontend — used to build the link put in share emails.
+    FRONTEND_URL: str = "http://localhost:3000"
+    SHARE_TOKEN_EXPIRE_DAYS: int = 7
+
+    # --- SMTP ---
+    # Fill these in your .env (never commit real credentials). For Gmail, SMTP_USERNAME
+    # is your address and SMTP_PASSWORD must be a 16-character App Password, not your
+    # normal login password (Google account -> Security -> App passwords; requires 2FA on).
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_USE_TLS: bool = True
 
     @field_validator("CORS_ORIGINS")
     @classmethod
@@ -49,7 +57,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> List[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return [
+            origin.strip()
+            for origin in self.CORS_ORIGINS.split(",")
+            if origin.strip()
+        ]
 
     @property
     def is_production(self) -> bool:
@@ -58,7 +70,6 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Cached settings accessor -- avoids re-parsing env vars on every call."""
     return Settings()
 
 

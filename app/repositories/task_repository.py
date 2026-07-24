@@ -1,3 +1,6 @@
+# Place at: app/repositories/task_repository.py (replaces the existing file —
+# only addition is list_for_project() at the bottom)
+
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -91,3 +94,12 @@ class TaskRepository:
     async def delete(self, task: Task) -> None:
         await self.db.delete(task)
         await self.db.flush()
+
+    # ---- Sharing ----
+
+    async def list_for_project(self, project_id: uuid.UUID) -> list[Task]:
+        """No owner filter — safe here because the caller (project share view)
+        has already verified the caller holds a valid token for this project_id."""
+        query = select(Task).where(Task.project_id == project_id).order_by(Task.created_at.desc())
+        result = await self.db.execute(query)
+        return list(result.scalars().all())

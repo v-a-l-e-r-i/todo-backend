@@ -1,7 +1,12 @@
+# Place at: app/schemas/project.py (replaces the existing file — only additions
+# are the two classes at the bottom: ProjectShareRequest, SharedProjectView)
+
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.schemas.task import TaskPublicRead
 
 
 class ProjectCreate(BaseModel):
@@ -31,3 +36,19 @@ class ProjectRead(BaseModel):
 class ProjectReadWithStats(ProjectRead):
     task_count: int = 0
     completed_task_count: int = 0
+
+
+# ---- Sharing ----
+
+
+class ProjectShareRequest(BaseModel):
+    email: EmailStr = Field(..., examples=["teammate@example.com"])
+
+
+class SharedProjectView(BaseModel):
+    """Public, read-only payload returned by GET /projects/shared/{token}."""
+
+    name: str
+    description: str | None
+    color: str | None
+    tasks: list[TaskPublicRead]

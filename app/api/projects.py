@@ -1,10 +1,26 @@
+# Place at: wherever your existing projects.py router file lives
+# (replaces the existing file — additions are the two new imports and the
+# two new endpoints: POST /{project_id}/share and GET /shared/{token})
+
+import asyncio
 import uuid
 
 from fastapi import APIRouter, status
 
-from app.core.dependencies import CurrentUser, ProjectServiceDep
+from app.core.config import settings
+from app.core.dependencies import CurrentUser, DbSession, ProjectServiceDep
 from app.schemas.common import SuccessResponse
-from app.schemas.project import ProjectCreate, ProjectRead, ProjectReadWithStats, ProjectUpdate
+from app.schemas.project import (
+    ProjectCreate,
+    ProjectRead,
+    ProjectReadWithStats,
+    ProjectShareRequest,
+    ProjectUpdate,
+    SharedProjectView,
+)
+from app.schemas.task import TaskPublicRead
+from app.services.email_service import send_share_email
+from app.services.project_service import ProjectService
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -28,6 +44,27 @@ async def create_project(payload: ProjectCreate, current_user: CurrentUser, serv
 async def list_projects(current_user: CurrentUser, service: ProjectServiceDep):
     projects = await service.list_for_owner(current_user.id)
     return SuccessResponse(data=[ProjectRead.model_validate(p) for p in projects])
+
+
+# NOTE: this must be declared before "/{project_id}" only if your router ever
+# gains a second single-segment route that could collide with "shared/{token}"
+# — as written, "/shared/{token}" is a two-segment path so it can't collide
+# with the one-segment "/{project_id}", but keeping it up top is good practice.
+@router.get(
+    "/shared/{token}",
+    response_model=SuccessResponse[SharedProjectView],
+    summary="Public, read-only view of a project shared via email (no auth)",
+)
+async def get_shared_project(token: str, db: DbSession):
+    service = ProjectService(db)
+    project, tasks = await service.get_shared_project(token)
+    data = SharedProjectView(
+        name=project.name,
+        description=project.description,
+        color=project.color,
+        tasks=[TaskPublicRead.model_validate(t) for t in tasks],
+    )
+    return SuccessResponse(data=data)
 
 
 @router.get(
@@ -63,3 +100,26 @@ async def update_project(
 async def delete_project(project_id: uuid.UUID, current_user: CurrentUser, service: ProjectServiceDep):
     await service.delete(project_id, current_user.id)
     return SuccessResponse(message="Project deleted", data=None)
+
+
+@router.post(
+    "/{project_id}/share",
+    response_model=SuccessResponse[None],
+    summary="Email a read-only link to this project's task list",
+)
+async def share_project(
+    project_id: uuid.UUID,
+    payload: ProjectShareRequest,
+    current_user: CurrentUser,
+    service: ProjectServiceDep,
+):
+    token = await service.create_share_token(project_id, current_user.id)
+    project = await service.get(project_id, current_user.id)
+    share_link = f"{settings.FRONTEND_URL}/shared/{token}"
+
+    # SMTP send is blocking; run off the event loop so it doesn't stall other requests.
+    await asyncio.to_thread(
+        send_share_email, to_email=payload.email, project_name=project.name, share_link=share_link
+    )
+
+    return SuccessResponse(message="Share link sent", data=None)
