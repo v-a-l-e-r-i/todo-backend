@@ -12,7 +12,7 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY ../../AppData/Local/Temp/Rar$DRa0.415/todo-backend .
+COPY . .
 
 EXPOSE 8000
 
