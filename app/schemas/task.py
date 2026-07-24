@@ -1,3 +1,6 @@
+# Place at: app/schemas/task.py (replaces the existing file — only addition
+# is the TaskPublicRead class at the bottom, used by the public share view)
+
 import uuid
 from datetime import datetime
 
@@ -68,3 +71,20 @@ class TaskFilterParams(BaseModel):
         description="Sort field, optionally prefixed with '-' for descending. "
         "Allowed: created_at, updated_at, due_date, priority, status, title",
     )
+
+
+# ---- Sharing ----
+
+
+class TaskPublicRead(BaseModel):
+    """Read-only task view exposed via a public share link — no owner_id."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: str | None
+    status: TaskStatus
+    priority: TaskPriority
+    due_date: datetime | None
+    completed_at: datetime | None

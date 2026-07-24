@@ -14,7 +14,10 @@ from app.middleware.security_headers import SecurityHeadersMiddleware
 
 logging.basicConfig(level=logging.INFO if not settings.DEBUG else logging.DEBUG)
 
-limiter = Limiter(key_func=get_remote_address, default_limits=[f"{settings.RATE_LIMIT_PER_MINUTE}/minute"])
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[f"{settings.RATE_LIMIT_PER_MINUTE}/minute"]
+)
 
 app = FastAPI(
     title=settings.APP_NAME,
