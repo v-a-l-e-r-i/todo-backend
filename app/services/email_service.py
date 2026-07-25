@@ -1,31 +1,39 @@
-# Place at: app/services/email_service.py
+# Place at: app/services/email_service.py (replaces the SMTP version)
 #
-# Minimal SMTP sender (stdlib only, no extra dependency). Uses STARTTLS, which is
-# what Gmail and most providers expect on port 587.
+# Uses Resend's HTTPS API instead of raw SMTP — Railway blocks outbound SMTP
+# on Free/Trial/Hobby plans, but plain HTTPS (this) always works.
+# Sign up free at https://resend.com, grab an API key from the dashboard.
 
-import smtplib
-from email.mime.text import MIMEText
+import httpx
 
 from app.core.config import settings
+
+RESEND_API_URL = "https://api.resend.com/emails"
 
 
 def send_share_email(*, to_email: str, project_name: str, share_link: str) -> None:
     subject = f'"{project_name}" was shared with you'
-    body = (
-        f'You\'ve been given a link to view the "{project_name}" task list and '
-        f"follow its progress.\n\n"
-        f"Open it here:\n{share_link}\n\n"
-        f"This link doesn't require an account and works for {settings.SHARE_TOKEN_EXPIRE_DAYS} days."
+    html = (
+        f'<p>You\'ve been given a link to view the <strong>{project_name}</strong> '
+        f"task list and follow its progress.</p>"
+        f'<p><a href="{share_link}">{share_link}</a></p>'
+        f"<p>This link doesn't require an account and works for "
+        f"{settings.SHARE_TOKEN_EXPIRE_DAYS} days.</p>"
     )
 
-    message = MIMEText(body, "plain", "utf-8")
-    message["Subject"] = subject
-    message["From"] = settings.SMTP_FROM or settings.SMTP_USERNAME
-    message["To"] = to_email
-
-    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
-        if settings.SMTP_USE_TLS:
-            server.starttls()
-        if settings.SMTP_USERNAME:
-            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-        server.send_message(message)
+    response = httpx.post(
+        RESEND_API_URL,
+        headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+        json={
+            # "onboarding@resend.dev" works out of the box with no domain setup,
+            # but only delivers to the email you signed up to Resend with.
+            # Once you verify your own domain in Resend, switch this to
+            # something like "Ledger <share@yourdomain.com>".
+            "from": settings.RESEND_FROM,
+            "to": [to_email],
+            "subject": subject,
+            "html": html,
+        },
+        timeout=10,
+    )
+    response.raise_for_status()
