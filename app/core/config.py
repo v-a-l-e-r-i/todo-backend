@@ -39,16 +39,9 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
     SHARE_TOKEN_EXPIRE_DAYS: int = 7
 
-    # --- SMTP ---
-    # Fill these in your .env (never commit real credentials). For Gmail, SMTP_USERNAME
-    # is your address and SMTP_PASSWORD must be a 16-character App Password, not your
-    # normal login password (Google account -> Security -> App passwords; requires 2FA on).
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
-    SMTP_USERNAME: str = ""
-    SMTP_PASSWORD: str = ""
-    SMTP_FROM: str = ""
-    SMTP_USE_TLS: bool = True
+    # --- Email (Resend HTTPS API — works on Railway free/hobby plans, unlike raw SMTP) ---
+    RESEND_API_KEY: str = ""
+    RESEND_FROM: str = "onboarding@resend.dev"
 
     @field_validator("CORS_ORIGINS")
     @classmethod
